@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prometeon Gestão Estruturada 10.0 Corrigido</title>
+  <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore-compat.js"></script>
+  <style>
+    :root{--bg:#071426;--panel:#0f2238;--line:#244766;--text:#eef5fb;--muted:#9fb6cb;--blue:#4f8cff;--green:#31c36b;--yellow:#d89b16;--red:#cf4e4e;--orange:#c96a17}
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#06111f,#081729);color:var(--text);font-family:Arial,sans-serif}
+    .wrap{max-width:1360px;margin:0 auto;padding:16px}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+    .grid{display:grid;gap:12px}.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+    @media (max-width:950px){.g2,.g3,.g4{grid-template-columns:1fr}}
+    h1,h2,h3,h4{margin:0 0 10px}.small{font-size:12px;color:var(--muted)} label{display:block;margin:6px 0 4px;font-size:12px;color:var(--muted)}
+    input,select,textarea,button{font:inherit}
+    input,select,textarea{width:100%;padding:10px;border-radius:12px;border:1px solid var(--line);background:#0b1d31;color:var(--text)}
+    textarea{min-height:86px}
+    button{padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#173a5e;color:#fff;cursor:pointer}
+    button.primary{background:var(--blue)} button.success{background:#143c23} button.warn{background:#4b3410} button.danger{background:#4d1a1a} button.ghost{background:transparent}
+    .row{display:flex;gap:8px;flex-wrap:wrap}.between{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+    .tab{padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:#112c48;cursor:pointer}.tab.active{background:#265d95}
+    .hidden{display:none !important}
+    .pill{display:inline-block;padding:4px 8px;border-radius:999px;background:#0b1d31;border:1px solid var(--line);font-size:11px}
+    .item{background:rgba(0,0,0,.14);border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px}
+    .ok{border-left:4px solid var(--green)} .warnb{border-left:4px solid var(--yellow)} .bad{border-left:4px solid var(--red)} .orangeb{border-left:4px solid var(--orange)}
+    .barbox{margin-top:8px}.barlabel{font-size:11px;color:var(--muted);margin-bottom:3px}.bar{height:11px;border-radius:999px;background:#08111b;border:1px solid var(--line);overflow:hidden}.fill-hours{height:100%;background:var(--blue)}.fill-effort{height:100%;background:var(--yellow)}
+    .scale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
+    .status-aberta{background:#173a5e}.status-em_atendimento{background:#6d4f14}.status-concluida{background:#184b2c}.status-aguardando_material{background:#4b3410}.status-aguardando_parada{background:#4d1a1a}.status-nao_concluida{background:#5b2330}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="between">
+    <div>
+      <h1>Prometeon Gestão Estruturada 10.0</h1>
+      <div class="small">Versão corrigida: setor → área no painel de geração</div>
+    </div>
+    <div id="topbar" class="row hidden">
+      <span id="userTag" class="pill"></span>
+      <button id="btnLogout" class="danger">Sair</button>
+    </div>
+  </div>
+
+  <div id="authCard" class="card">
+    <h3>Acesso</h3>
+    <div class="small">Cadastro público removido. Somente gestor global cria usuários.</div>
+    <div class="g2 grid">
+      <div><label>Email</label><input id="authEmail" type="email" placeholder="email@exemplo.com" /></div>
+      <div><label>Senha</label><input id="authPass" type="password" placeholder="sua senha" /></div>
+    </div>
+    <div class="row" style="margin-top:10px"><button id="btnLogin" class="primary">Entrar</button></div>
+    <div id="authMsg" class="small" style="margin-top:8px"></div>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="card">
+      <div class="between">
+        <div>
+          <h3>Painel</h3>
+          <div id="scopeInfo" class="small"></div>
+        </div>
+        <div class="row">
+          <select id="planSetorSelect" style="min-width:180px"></select>
+          <select id="planAreaSelect" style="min-width:220px"></select>
+          <button id="btnGenerateDay" class="primary">Gerar dia inteligente</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="rotina">Rotina</button>
+      <button class="tab" data-tab="pendencias">Pendências</button>
+      <button class="tab" data-tab="config">Configuração</button>
+      <button class="tab" data-tab="usuarios">Usuários</button>
+    </div>
+
+    <div id="tab-rotina"><div class="card"><h3>Rotina do dia</h3><div class="small">Distribuição por horas + esforço, com filtro correto setor → área.</div><div id="routineView"></div></div></div>
+
+    <div id="tab-pendencias" class="hidden">
+      <div class="card">
+        <h3>Nova pendência</h3>
+        <div class="g4 grid">
+          <div><label>Setor</label><select id="taskSetor"></select></div>
+          <div><label>Área</label><select id="taskArea"></select></div>
+          <div><label>Máquina</label><select id="taskMachine"></select></div>
+          <div><label>Título</label><input id="taskTitle" placeholder="Ex.: troca rolamento" /></div>
+        </div>
+        <div class="g4 grid">
+          <div><label>Criticidade</label><select id="taskCriticality"><option value="alta">Alta</option><option value="media">Média</option><option value="baixa">Baixa</option></select></div>
+          <div><label>Janela</label><select id="taskWindow"><option value="manha">Manhã</option><option value="tarde">Tarde</option><option value="indiferente">Indiferente</option><option value="dia_todo">Dia todo</option></select></div>
+          <div><label>Duração (h)</label><input id="taskHours" type="number" step="0.5" value="1" /></div>
+          <div><label>Equipe necessária</label><input id="taskTeam" type="number" min="1" value="1" /></div>
+        </div>
+        <div class="g4 grid">
+          <div><label>Esforço</label><select id="taskEffort"><option value="1">Leve</option><option value="2">Moderado</option><option value="3">Pesado</option><option value="4">Muito pesado</option></select></div>
+          <div><label>Tipo</label><select id="taskType"><option value="preventiva">Preventiva</option><option value="corretiva">Corretiva</option><option value="melhoria">Melhoria</option></select></div>
+          <div><label>Status</label><select id="taskStatus"><option value="aberta">Aberta</option><option value="em_atendimento">Em atendimento</option><option value="concluida">Concluída</option><option value="aguardando_material">Aguardando material</option><option value="aguardando_parada">Aguardando parada</option><option value="nao_concluida">Não concluída</option></select></div>
+          <div><label>&nbsp;</label><button id="btnSaveTask" class="success">Salvar pendência</button></div>
+        </div>
+        <label>Observação</label><textarea id="taskNote"></textarea>
+      </div>
+
+      <div class="card">
+        <div class="between">
+          <h3>Pendências visíveis</h3>
+          <div class="row"><select id="taskStatusFilter">
+            <option value="">Todos os status</option>
+            <option value="aberta">Aberta</option>
+            <option value="em_atendimento">Em atendimento</option>
+            <option value="concluida">Concluída</option>
+            <option value="aguardando_material">Aguardando material</option>
+            <option value="aguardando_parada">Aguardando parada</option>
+            <option value="nao_concluida">Não concluída</option>
+          </select></div>
+        </div>
+        <div id="taskList"></div>
+      </div>
+    </div>
+
+    <div id="tab-config" class="hidden">
+      <div class="card">
+        <div class="between">
+          <div><h3>Configuração / Estrutura</h3><div class="small">Blindada contra duplicação.</div></div>
+          <div class="row">
+            <button id="btnSeedInitial" class="primary">Carga inicial automática</button>
+            <button id="btnInsertTest" class="warn">Inserir teste</button>
+            <button id="btnDeleteTest" class="danger">Excluir teste</button>
+          </div>
+        </div>
+        <div class="g3 grid" style="margin-top:12px">
+          <div><h4>Setores</h4><label>Nome do setor</label><input id="setorNome" placeholder="Ex.: UPA" /><div class="row" style="margin-top:8px"><button id="btnSaveSetor">Salvar setor</button></div><div id="setorList"></div></div>
+          <div><h4>Áreas</h4><label>Setor da área</label><select id="areaSetorSelect"></select><label>Nome da área</label><input id="areaNome" placeholder="Ex.: Confecção" /><div class="row" style="margin-top:8px"><button id="btnSaveArea">Salvar área</button></div><div id="areaList"></div></div>
+          <div><h4>Máquinas</h4><label>Área da máquina</label><select id="machineAreaSelect"></select><label>Nome da máquina</label><input id="machineNome" placeholder="Ex.: LCZ1" /><div class="row" style="margin-top:8px"><button id="btnSaveMachine">Salvar máquina</button></div><div id="machineList"></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="between"><h3>Parâmetros do dia</h3><button id="btnToggleDayConfig" class="ghost">Abrir / fechar</button></div>
+        <div id="dayConfigBox" class="hidden">
+          <div class="g4 grid">
+            <div><label>Horas manhã</label><input id="cfgMorning" type="number" step="0.5" value="4" /></div>
+            <div><label>Horas tarde</label><input id="cfgAfternoon" type="number" step="0.5" value="3.5" /></div>
+            <div><label>Limite esforço/dia</label><input id="cfgEffortLimit" type="number" step="1" value="6" /></div>
+            <div><label>Peso equilíbrio esforço</label><input id="cfgEffortWeight" type="number" step="0.5" value="3" /></div>
+            <div><label>Peso horas faltantes</label><input id="cfgHoursWeight" type="number" step="0.5" value="2" /></div>
+            <div><label>Penalidade tarefa pesada</label><input id="cfgHeavyPenalty" type="number" step="0.5" value="2.5" /></div>
+            <div><label>&nbsp;</label><button id="btnSaveDayConfig" class="success">Salvar parâmetros</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-usuarios" class="hidden">
+      <div class="card">
+        <h3>Usuários e responsabilidades</h3>
+        <div class="small">Somente gestor global cria usuários.</div>
+        <div id="userCreateBox">
+          <div class="g4 grid">
+            <div><label>Nome</label><input id="newUserName" placeholder="Nome do usuário" /></div>
+            <div><label>Email</label><input id="newUserEmail" type="email" placeholder="email@exemplo.com" /></div>
+            <div><label>Senha</label><input id="newUserPass" type="password" placeholder="mínimo 6 caracteres" /></div>
+            <div><label>Perfil</label><select id="newUserRole"><option value="manutentor">Usuário</option><option value="gestor_area">Gestor área</option><option value="gestor_global">Global</option></select></div>
+          </div>
+          <div class="g3 grid">
+            <div><label>Setor principal</label><select id="newUserSetor"></select></div>
+            <div><label>Área principal</label><select id="newUserArea"></select></div>
+            <div><label>Horas/dia</label><input id="newUserDailyHours" type="number" step="0.5" value="7.5" /></div>
+          </div>
+          <div class="row" style="margin-top:8px"><button id="btnCreateUserByManager" class="primary">Criar usuário</button></div>
+          <div id="createUserMsg" class="small" style="margin-top:8px"></div>
+        </div>
+        <div id="userList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDgLSasGnK4E8jIIK8oQ7tYhmoj-ID7QTc",
+  authDomain: "gestaopendencias80.firebaseapp.com",
+  projectId: "gestaopendencias80",
+  storageBucket: "gestaopendencias80.firebasestorage.app",
+  messagingSenderId: "242304181776",
+  appId: "1:242304181776:web:ccf8537a487beac03e8c95"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+const $ = id => document.getElementById(id);
+const state = {user:null,profile:null,setores:[],areas:[],maquinas:[],tasks:[],users:[],dayConfig:{morning:4,afternoon:3.5,effortLimit:6,effortWeight:3,hoursWeight:2,heavyPenalty:2.5},agenda:{},ui:{areaSetorId:"",machineAreaId:"",taskSetorId:"",taskAreaId:"",planSetorId:"",planAreaId:""}};
+
+function msg(t,o=false){$("authMsg").textContent=t;$("authMsg").style.color=o?"#9ff0b1":"#ffb2b2";}
+function createUserMsg(t,o=false){$("createUserMsg").textContent=t;$("createUserMsg").style.color=o?"#9ff0b1":"#ffb2b2";}
+function esc(s){return String(s||"").replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+function isGlobal(){return state.profile?.role==="gestor_global";}
+function isAreaManager(){return state.profile?.role==="gestor_area";}
+function anyGestor(){return isGlobal()||isAreaManager();}
+function effortLabel(v){return ({1:"Leve",2:"Moderado",3:"Pesado",4:"Muito pesado"})[Number(v)]||"-";}
+function statusLabel(v){return ({aberta:"Aberta",em_atendimento:"Em atendimento",concluida:"Concluída",aguardando_material:"Aguardando material",aguardando_parada:"Aguardando parada",nao_concluida:"Não concluída"})[v]||v||"-";}
+function sortByNome(arr){return arr.slice().sort((a,b)=>String(a.nome||"").localeCompare(String(b.nome||""),"pt-BR"));}
+function norm(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase().replace(/\s+/g," ");}
+function keySetor(nome){return norm(nome);}
+function keyArea(setorId,nome){return `${setorId}__${norm(nome)}`;}
+function keyMachine(areaId,nome){return `${areaId}__${norm(nome)}`;}
+function dedupeByKey(list, fn){const map=new Map(); for(const item of list){const k=fn(item); if(!map.has(k)) map.set(k,item);} return Array.from(map.values());}
+
+async function ensureUserDoc(user){ const ref=db.collection("users").doc(user.uid); const snap=await ref.get(); if(snap.exists) state.profile={id:snap.id,...snap.data()}; }
+async function login(){try{await auth.signInWithEmailAndPassword($("authEmail").value.trim(),$("authPass").value);msg("Logado com sucesso!",true);}catch(e){msg(e.message||String(e));}}
+$("btnLogin").onclick=login; $("btnLogout").onclick=()=>auth.signOut();
+
+document.querySelectorAll(".tab").forEach(btn=>{btn.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));btn.classList.add("active");["rotina","pendencias","config","usuarios"].forEach(id=>$("tab-"+id).classList.toggle("hidden",btn.dataset.tab!==id));};});
+
+function buildOptions(selectEl, arr, placeholder="Selecione", selectedValue=""){selectEl.innerHTML=`<option value="">${placeholder}</option>`+arr.map(x=>`<option value="${x.id}" ${String(x.id)===String(selectedValue)?"selected":""}>${esc(x.nome)}</option>`).join("");}
+
+function refreshSelectors(){
+  const prev={...state.ui};
+  const setores=dedupeByKey(sortByNome(state.setores),x=>keySetor(x.nome));
+  buildOptions($("areaSetorSelect"), setores, "Selecione setor", prev.areaSetorId);
+  buildOptions($("taskSetor"), setores, "Selecione setor", prev.taskSetorId);
+  buildOptions($("newUserSetor"), setores, "Selecione setor", $("newUserSetor").value);
+  buildOptions($("planSetorSelect"), setores, "Selecione setor", prev.planSetorId);
+
+  const currentAreaSetorId=$("areaSetorSelect").value||prev.areaSetorId; state.ui.areaSetorId=currentAreaSetorId;
+  const areasForConfig=dedupeByKey(sortByNome(state.areas.filter(a=>!currentAreaSetorId||a.setorId===currentAreaSetorId)),x=>keyArea(x.setorId,x.nome));
+  const currentMachineAreaValid=areasForConfig.some(a=>a.id===prev.machineAreaId)?prev.machineAreaId:"";
+  buildOptions($("machineAreaSelect"), areasForConfig, "Selecione área", currentMachineAreaValid); state.ui.machineAreaId=$("machineAreaSelect").value||currentMachineAreaValid;
+
+  const currentTaskSetorId=$("taskSetor").value||prev.taskSetorId; state.ui.taskSetorId=currentTaskSetorId;
+  const taskAreas=dedupeByKey(sortByNome(state.areas.filter(a=>a.setorId===currentTaskSetorId)),x=>keyArea(x.setorId,x.nome));
+  const currentTaskAreaValid=taskAreas.some(a=>a.id===prev.taskAreaId)?prev.taskAreaId:"";
+  buildOptions($("taskArea"), taskAreas, "Selecione área", currentTaskAreaValid); state.ui.taskAreaId=$("taskArea").value||currentTaskAreaValid;
+
+  const currentTaskAreaId=$("taskArea").value||currentTaskAreaValid;
+  const taskMachines=dedupeByKey(sortByNome(state.maquinas.filter(m=>m.areaId===currentTaskAreaId)),x=>keyMachine(x.areaId,x.nome));
+  buildOptions($("taskMachine"), taskMachines, "Selecione máquina", $("taskMachine").value);
+
+  const currentPlanSetorId=$("planSetorSelect").value||prev.planSetorId; state.ui.planSetorId=currentPlanSetorId;
+  const planAreas=dedupeByKey(sortByNome(state.areas.filter(a=>a.setorId===currentPlanSetorId)),x=>keyArea(x.setorId,x.nome));
+  const validPlanArea=planAreas.some(a=>a.id===prev.planAreaId)?prev.planAreaId:"";
+  buildOptions($("planAreaSelect"), planAreas, "Selecione área", validPlanArea); state.ui.planAreaId=$("planAreaSelect").value||validPlanArea;
+
+  const newUserSetor=$("newUserSetor").value;
+  const newUserAreas=dedupeByKey(sortByNome(state.areas.filter(a=>a.setorId===newUserSetor)),x=>keyArea(x.setorId,x.nome));
+  buildOptions($("newUserArea"), newUserAreas, "Selecione área", $("newUserArea").value);
+}
+$("areaSetorSelect").onchange=()=>{state.ui.areaSetorId=$("areaSetorSelect").value; state.ui.machineAreaId=""; refreshSelectors(); renderAreas(); renderMachines();};
+$("machineAreaSelect").onchange=()=>{state.ui.machineAreaId=$("machineAreaSelect").value; renderMachines();};
+$("taskSetor").onchange=()=>{state.ui.taskSetorId=$("taskSetor").value; state.ui.taskAreaId=""; refreshSelectors();};
+$("taskArea").onchange=()=>{state.ui.taskAreaId=$("taskArea").value; refreshSelectors();};
+$("planSetorSelect").onchange=()=>{state.ui.planSetorId=$("planSetorSelect").value; state.ui.planAreaId=""; refreshSelectors();};
+$("planAreaSelect").onchange=()=>{state.ui.planAreaId=$("planAreaSelect").value;};
+$("newUserSetor").onchange=()=>{refreshSelectors();};
+$("btnToggleDayConfig").onclick=()=>$("dayConfigBox").classList.toggle("hidden");
+$("taskStatusFilter").onchange=()=>renderTasks();
+
+function renderTop(){ $("userTag").textContent=`${state.profile?.name||state.user?.email||""} • ${state.profile?.role||""}`; $("scopeInfo").textContent=isGlobal()?"Gestor global: edita tudo e cria usuários.":isAreaManager()?"Gestor de área: gera o dia das áreas sob responsabilidade.":"Usuário comum: cria pendência, vê pendências da sua área e vê sua rotina."; $("userCreateBox").classList.toggle("hidden",!isGlobal()); }
+function renderSetores(){ const list=dedupeByKey(sortByNome(state.setores),x=>keySetor(x.nome)); $("setorList").innerHTML=list.map(s=>`<div class="item"><div class="between"><div><strong>${esc(s.nome)}</strong></div>${isGlobal()?`<button class="danger" onclick="deleteDoc('setores','${s.id}')">Excluir</button>`:""}</div></div>`).join("")||'<div class="small">Nenhum setor.</div>'; }
+function renderAreas(){ const setorId=state.ui.areaSetorId; const list=dedupeByKey(sortByNome(state.areas.filter(a=>!setorId||a.setorId===setorId)),x=>keyArea(x.setorId,x.nome)); $("areaList").innerHTML=list.map(a=>{ const setor=state.setores.find(s=>s.id===a.setorId); return `<div class="item"><div class="between"><div><strong>${esc(a.nome)}</strong> <span class="small">${esc(setor?.nome||"")}</span></div>${isGlobal()?`<button class="danger" onclick="deleteDoc('areas','${a.id}')">Excluir</button>`:""}</div></div>`; }).join("")||'<div class="small">Nenhuma área.</div>'; }
+function renderMachines(){ const areaId=state.ui.machineAreaId; const list=dedupeByKey(sortByNome(state.maquinas.filter(m=>!areaId||m.areaId===areaId)),x=>keyMachine(x.areaId,x.nome)); $("machineList").innerHTML=list.map(m=>{ const area=state.areas.find(a=>a.id===m.areaId); return `<div class="item"><div class="between"><div><strong>${esc(m.nome)}</strong> <span class="small">${esc(area?.nome||"")}</span></div>${isGlobal()?`<button class="danger" onclick="deleteDoc('maquinas','${m.id}')">Excluir</button>`:""}</div></div>`; }).join("")||'<div class="small">Nenhuma máquina.</div>'; }
+function visibleTasks(){ let tasks; if(isGlobal()) tasks=state.tasks; else if(isAreaManager()) tasks=state.tasks.filter(t=>(state.profile.areasResponsaveis||[]).includes(t.areaId)); else tasks=state.tasks.filter(t=>t.areaId===state.profile?.areaPrincipalId||t.createdByUid===state.user.uid); const filter=$("taskStatusFilter").value; if(filter) tasks=tasks.filter(t=>t.status===filter); return tasks; }
+function renderTasks(){ $("taskList").innerHTML=visibleTasks().map(t=>`<div class="item ${t.criticality==='alta'?'bad':(t.criticality==='media'?'warnb':'ok')}"><div class="between"><div><strong>${esc(t.title)}</strong></div><div class="row"><span class="pill">${esc(t.setor||"")}</span><span class="pill">${esc(t.area||"")}</span><span class="pill">${esc(t.machine||"")}</span><span class="pill ${"status-"+(t.status||"aberta")}">${esc(statusLabel(t.status))}</span><span class="pill">${t.hours}h</span><span class="pill">eq ${t.team}</span><span class="pill">esf ${t.effort}</span></div></div><div class="small">Criada por: ${esc(t.createdByName||"-")} • planejado: ${esc(t.plannedSlot||"-")} • equipe: ${esc((t.assignedTechNames||[]).join(", ")||"-")} • última mudança: ${esc(t.statusUpdatedByName||"-")}</div><div class="row" style="margin-top:8px"><button onclick="updateTaskStatus('${t.id}','aberta')">Aberta</button><button onclick="updateTaskStatus('${t.id}','em_atendimento')">Atendimento</button><button onclick="updateTaskStatus('${t.id}','concluida')">Concluir</button><button onclick="updateTaskStatus('${t.id}','aguardando_material')">Material</button><button onclick="updateTaskStatus('${t.id}','aguardando_parada')">Parada</button><button onclick="updateTaskStatus('${t.id}','nao_concluida')">Não concluída</button>${isGlobal()?`<button class="danger" onclick="deleteDoc('tasks','${t.id}')">Excluir</button>`:""}</div></div>`).join("")||'<div class="small">Nenhuma pendência visível.</div>'; }
+function renderUsers(){ $("userList").innerHTML=state.users.map(u=>{ const area=state.areas.find(a=>a.id===u.areaPrincipalId), setor=state.setores.find(s=>s.id===u.setorPrincipalId); return `<div class="item"><div class="between"><div><strong>${esc(u.name||"-")}</strong><div class="small">${esc(u.email||"-")} • ${esc(u.role||"-")} • ${esc(setor?.nome||"-")} • ${esc(area?.nome||"-")} • ${Number(u.dailyHours||7.5)}h/dia</div></div>${isGlobal()?`<div class="row"><button onclick="setRole('${u.uid}','manutentor')">Usuário</button><button onclick="setRole('${u.uid}','gestor_area')">Gestor área</button><button class="warn" onclick="setRole('${u.uid}','gestor_global')">Global</button></div>`:""}</div></div>`; }).join("")||'<div class="small">Nenhum usuário.</div>'; }
+function renderRoutine(){ const agenda=state.agenda||{}; let keys=Object.keys(agenda); if(!keys.length){$("routineView").innerHTML='<div class="small">Nenhuma rotina gerada ainda.</div>'; return;} if(!anyGestor()) keys=keys.filter(k=>k===state.user.uid); $("routineView").innerHTML=keys.map(uid=>{ const a=agenda[uid]; const hoursMax=Number(a.dailyHours||7.5),effortMax=Number(state.dayConfig.effortLimit||6); const hours=Number(a.hours||0),effort=Number(a.effort||0); const hoursPct=Math.min(100,(hours/hoursMax)*100),effortPct=Math.min(100,(effort/effortMax)*100); let className="ok"; if(hours < hoursMax - 1) className="warnb"; if(effort >= effortMax) className="bad"; if((a.heavyCount||0)>=2) className="orangeb"; const items=(a.items||[]).map(it=>`<div class="item"><strong>${esc(it.title)}</strong><div class="small">${esc(it.area||"")} • ${esc(it.machine||"")} • ${it.hours}h • esforço ${effortLabel(it.effort)} • ${esc(it.window||"")}</div></div>`).join("")||'<div class="small">Sem atividades.</div>'; return `<div class="item ${className}"><strong>${esc(a.name||"-")}</strong><div class="small">Pesadas no dia: ${a.heavyCount||0} • Manhã: ${(a.morningHours||0).toFixed(1)}h • Tarde: ${(a.afternoonHours||0).toFixed(1)}h</div><div class="barbox"><div class="barlabel">Horas: ${hours.toFixed(1)}h / ${hoursMax}h</div><div class="bar"><div class="fill-hours" style="width:${hoursPct}%"></div></div><div class="scale"><span>0h</span><span>${(hoursMax/2).toFixed(1)}h</span><span>${hoursMax}h</span></div></div><div class="barbox"><div class="barlabel">Esforço: ${effort} / ${effortMax}</div><div class="bar"><div class="fill-effort" style="width:${effortPct}%"></div></div><div class="scale"><span>0</span><span>${Math.round(effortMax/2)}</span><span>${effortMax}</span></div></div>${items}</div>`; }).join(""); }
+
+async function getUniqueSetorByNome(nome){ const snap=await db.collection("setores").where("nomeKey","==",keySetor(nome)).limit(1).get(); return snap.empty?null:{id:snap.docs[0].id,...snap.docs[0].data()}; }
+async function getUniqueArea(setorId,nome){ const snap=await db.collection("areas").where("setorId","==",setorId).where("nomeKey","==",norm(nome)).limit(1).get(); return snap.empty?null:{id:snap.docs[0].id,...snap.docs[0].data()}; }
+async function getUniqueMachine(areaId,nome){ const snap=await db.collection("maquinas").where("areaId","==",areaId).where("nomeKey","==",norm(nome)).limit(1).get(); return snap.empty?null:{id:snap.docs[0].id,...snap.docs[0].data()}; }
+
+async function saveSetor(){ try{ if(!isGlobal()) return alert("Somente gestor global."); const nome=$("setorNome").value.trim(); if(!nome) return alert("Informe o setor."); const exists=await getUniqueSetorByNome(nome); if(exists) return alert("Setor já existe."); await db.collection("setores").add({nome,nomeKey:keySetor(nome),ativo:true,demo:false,createdAt:firebase.firestore.FieldValue.serverTimestamp()}); $("setorNome").value=""; }catch(e){ alert("Erro ao salvar setor: "+(e.message||e)); } }
+async function saveArea(){ try{ if(!isGlobal()) return alert("Somente gestor global."); const setorId=state.ui.areaSetorId||$("areaSetorSelect").value; const nome=$("areaNome").value.trim(); if(!setorId||!nome) return alert("Informe setor e área."); const exists=await getUniqueArea(setorId,nome); if(exists) return alert("Área já existe nesse setor."); await db.collection("areas").add({nome,nomeKey:norm(nome),setorId,ativo:true,responsaveis:[],demo:false,createdAt:firebase.firestore.FieldValue.serverTimestamp()}); $("areaNome").value=""; state.ui.areaSetorId=setorId; }catch(e){ alert("Erro ao salvar área: "+(e.message||e)); } }
+async function saveMachine(){ try{ if(!isGlobal()) return alert("Somente gestor global."); const areaId=state.ui.machineAreaId||$("machineAreaSelect").value; const nome=$("machineNome").value.trim(); if(!areaId||!nome) return alert("Informe área e máquina."); const exists=await getUniqueMachine(areaId,nome); if(exists) return alert("Máquina já existe nessa área."); await db.collection("maquinas").add({nome,nomeKey:norm(nome),areaId,ativo:true,demo:false,createdAt:firebase.firestore.FieldValue.serverTimestamp()}); $("machineNome").value=""; state.ui.machineAreaId=areaId; }catch(e){ alert("Erro ao salvar máquina: "+(e.message||e)); } }
+$("btnSaveSetor").onclick=saveSetor; $("btnSaveArea").onclick=saveArea; $("btnSaveMachine").onclick=saveMachine;
+
+async function saveTask(){ try{ const setorId=state.ui.taskSetorId||$("taskSetor").value, areaId=state.ui.taskAreaId||$("taskArea").value, machineId=$("taskMachine").value, title=$("taskTitle").value.trim(); if(!setorId||!areaId||!machineId||!title) return alert("Preencha setor, área, máquina e título."); const setor=state.setores.find(s=>s.id===setorId)?.nome||"", area=state.areas.find(a=>a.id===areaId)?.nome||"", machine=state.maquinas.find(m=>m.id===machineId)?.nome||""; await db.collection("tasks").add({setorId,setor,areaId,area,machineId,machine,title,titleKey:norm(title),criticality:$("taskCriticality").value,window:$("taskWindow").value,hours:Number($("taskHours").value||1),team:Math.max(1,Number($("taskTeam").value||1)),effort:Number($("taskEffort").value||1),type:$("taskType").value,status:$("taskStatus").value,note:$("taskNote").value.trim(),createdByUid:state.user.uid,createdByName:state.profile?.name||state.user.email,assignedTechIds:[],assignedTechNames:[],plannedSlot:"",impactReason:"",demo:false,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),createdAt:firebase.firestore.FieldValue.serverTimestamp()}); $("taskTitle").value=""; $("taskNote").value=""; $("taskHours").value=1; $("taskTeam").value=1; }catch(e){ alert("Erro ao salvar pendência: "+(e.message||e)); } }
+$("btnSaveTask").onclick=saveTask;
+async function updateTaskStatus(id,status){ try{ await db.collection("tasks").doc(id).update({status,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),statusUpdatedByUid:state.user.uid,statusUpdatedByName:state.profile?.name||state.user.email}); }catch(e){ alert("Erro ao atualizar status: "+(e.message||e)); } }
+window.updateTaskStatus=updateTaskStatus;
+
+async function saveDayConfig(){ try{ if(!anyGestor()) return alert("Somente gestor."); await db.collection("config").doc("day").set({key:"day",morning:Number($("cfgMorning").value||4),afternoon:Number($("cfgAfternoon").value||3.5),effortLimit:Number($("cfgEffortLimit").value||6),effortWeight:Number($("cfgEffortWeight").value||3),hoursWeight:Number($("cfgHoursWeight").value||2),heavyPenalty:Number($("cfgHeavyPenalty").value||2.5)}); }catch(e){ alert("Erro ao salvar parâmetros: "+(e.message||e)); } }
+$("btnSaveDayConfig").onclick=saveDayConfig;
+async function setRole(uid,role){ try{ if(!isGlobal()) return; await db.collection("users").doc(uid).update({role}); }catch(e){ alert("Erro ao alterar role: "+(e.message||e)); } }
+window.setRole=setRole;
+async function deleteDoc(col,id){ try{ if(!confirm("Excluir item?")) return; await db.collection(col).doc(id).delete(); }catch(e){ alert("Erro ao excluir: "+(e.message||e)); } }
+window.deleteDoc=deleteDoc;
+
+async function ensureSetor(nome){ const exists=await getUniqueSetorByNome(nome); if(exists) return exists.id; const ref=await db.collection("setores").add({nome,nomeKey:keySetor(nome),ativo:true,demo:false,createdAt:firebase.firestore.FieldValue.serverTimestamp()}); return ref.id; }
+async function ensureArea(setorId,nome,demo=false){ const exists=await getUniqueArea(setorId,nome); if(exists) return exists.id; const ref=await db.collection("areas").add({nome,nomeKey:norm(nome),setorId,ativo:true,responsaveis:[],demo,createdAt:firebase.firestore.FieldValue.serverTimestamp()}); return ref.id; }
+async function ensureMachine(areaId,nome,demo=false){ const exists=await getUniqueMachine(areaId,nome); if(exists) return exists.id; const ref=await db.collection("maquinas").add({nome,nomeKey:norm(nome),areaId,ativo:true,demo,createdAt:firebase.firestore.FieldValue.serverTimestamp()}); return ref.id; }
+
+async function seedInitial(){ try{ if(!isGlobal()) return alert("Somente gestor global."); if(!confirm("Criar carga inicial automática?")) return; const setorIds={}; for(const nome of ["UPA","UPGR"]) setorIds[nome]=await ensureSetor(nome); const areasSeed=[["UPGR","Confecção"],["UPGR","Cortadeiras"],["UPGR","Frisos"],["UPGR","Vulcanização"],["UPA","Confecção"],["UPA","Vulcanização"]]; const areaIds={}; for(const [setorNome,areaNome] of areasSeed) areaIds[`${setorNome}|${areaNome}`]=await ensureArea(setorIds[setorNome],areaNome,false); const machinesSeed={"UPGR|Confecção":["4T1","4T2","4T3","4T4","LCG1","LCG2","LCZ1","LCZ2","LCZ3","LCZ4","LCZ6"],"UPGR|Cortadeiras":["CTB1","CTB2","REPASSADEIRA DE FORRO","TTM15-1","TTM15-2","TTM90","VMI"],"UPGR|Frisos":["AUTO CLAVE","DELTAX1","DELTAX2","DELTAX3","DELTAX4","LANDINI1","MONO1","MONO2","MONO3","MONO4","MONO5","TST1","TST2"],"UPGR|Vulcanização":["PR01","PR02","PR03"],"UPA|Confecção":["LCG3","LCZ5","LCZ6"],"UPA|Vulcanização":["PR11","PR12"]}; for(const key of Object.keys(machinesSeed)) for(const nome of machinesSeed[key]) await ensureMachine(areaIds[key],nome,false); alert("Carga inicial criada sem duplicação."); }catch(e){ alert("Erro na carga inicial: "+(e.message||e)); } }
+$("btnSeedInitial").onclick=seedInitial;
+
+async function insertTest(){ try{ if(!isGlobal()) return alert("Somente gestor global."); await seedInitial(); const setorIds={}; for(const s of state.setores) setorIds[s.nome]=s.id; const getAreaId=async (setorNome,areaNome)=>{ const setorId=setorIds[setorNome]||await ensureSetor(setorNome); return await ensureArea(setorId,areaNome,false); }; const demoUsers=[["demo_mecanico_1","demo.mecanico1@teste.local","Mecânico 1","UPGR","Confecção"],["demo_mecanico_2","demo.mecanico2@teste.local","Mecânico 2","UPGR","Cortadeiras"],["demo_mecanico_3","demo.mecanico3@teste.local","Mecânico 3","UPGR","Frisos"],["demo_mecanico_4","demo.mecanico4@teste.local","Mecânico 4","UPGR","Vulcanização"],["demo_mecanico_5","demo.mecanico5@teste.local","Mecânico 5","UPA","Confecção"]]; for(const [uid,email,name,setorNome,areaNome] of demoUsers){ const setorId=setorIds[setorNome]||await ensureSetor(setorNome); const areaId=await getAreaId(setorNome,areaNome); await db.collection("users").doc(uid).set({uid,email,name,role:"manutentor",setorPrincipalId:setorId,areaPrincipalId:areaId,areasResponsaveis:[],dailyHours:7.5,active:true,demo:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}); } const pends=[["Vazamento de óleo","UPGR","Vulcanização","PR01","alta","manha",4,1,4,"corretiva"],["Troca correia transportador","UPGR","Confecção","LCZ2","media","tarde",2,1,2,"corretiva"],["Ajuste sensor fim de curso","UPGR","Confecção","LCZ3","baixa","indiferente",1,1,1,"melhoria"],["Inspeção vazamento hidráulico","UPGR","Confecção","LCG1","alta","manha",2,1,2,"corretiva"],["Troca faca cortadeira","UPGR","Cortadeiras","CTB1","alta","manha",3,2,3,"corretiva"],["Preventiva painel apoio","UPGR","Cortadeiras","CTB2","media","tarde",2,1,1,"preventiva"],["Ajuste alinhamento eixo","UPGR","Cortadeiras","TTM15-1","media","indiferente",2.5,1,2,"melhoria"],["Troca rolamento","UPGR","Cortadeiras","TTM15-2","alta","tarde",2,2,3,"corretiva"],["Reaperto conjunto friso","UPGR","Frisos","TST1","baixa","indiferente",1,1,1,"preventiva"],["Inspeção preventiva geral","UPGR","Frisos","TST2","media","manha",2,1,1,"preventiva"],["Troca corrente transmissão","UPGR","Frisos","DELTAX1","alta","tarde",3,2,4,"corretiva"],["Limpeza técnica e ajuste","UPGR","Frisos","DELTAX2","baixa","indiferente",1.5,1,1,"melhoria"],["Preventiva prensa aquecimento","UPGR","Vulcanização","PR01","alta","manha",4,2,4,"preventiva"],["Troca válvula pneumática","UPGR","Vulcanização","PR02","media","tarde",2,1,2,"corretiva"],["Ajuste alinhamento tampa","UPGR","Vulcanização","PR03","baixa","indiferente",1.5,1,1,"melhoria"],["Inspeção sistema segurança","UPA","Confecção","LCZ5","alta","manha",2,1,1,"preventiva"],["Troca mangueira hidráulica","UPA","Confecção","LCZ6","media","tarde",2,2,3,"corretiva"],["Regulagem conjunto móvel","UPA","Confecção","LCG3","baixa","indiferente",1,1,1,"melhoria"],["Preventiva prensa UPA","UPA","Vulcanização","PR11","alta","manha",3.5,2,3,"preventiva"],["Troca sensor temperatura","UPA","Vulcanização","PR12","media","tarde",1.5,1,1,"corretiva"]]; for(const [title,setorNome,areaNome,machine,criticality,window,hours,team,effort,type] of pends){ const setorId=setorIds[setorNome]||await ensureSetor(setorNome); const areaId=await getAreaId(setorNome,areaNome); const existing=await db.collection("tasks").where("titleKey","==",norm(title)).where("areaId","==",areaId).where("machine","==",machine).limit(1).get(); if(existing.empty){ await db.collection("tasks").add({title,titleKey:norm(title),setorId,setor:setorNome,areaId,area:areaNome,machineId:"",machine,criticality,window,hours,team,effort,type,status:"aberta",note:"Registro de demonstração",createdByUid:state.user.uid,createdByName:state.profile?.name||state.user.email,assignedTechIds:[],assignedTechNames:[],plannedSlot:"",impactReason:"",demo:true,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),createdAt:firebase.firestore.FieldValue.serverTimestamp()}); } } alert("Dados de teste inseridos sem duplicação."); }catch(e){ alert("Erro ao inserir teste: "+(e.message||e)); } }
+$("btnInsertTest").onclick=insertTest;
+async function deleteTest(){ try{ if(!isGlobal()) return alert("Somente gestor global."); if(!confirm("Excluir dados de teste?")) return; const deleteMany=async (col,docs)=>{ for(const d of docs) await db.collection(col).doc(d.id||d.uid).delete(); }; await deleteMany("tasks",state.tasks.filter(x=>x.demo===true)); await deleteMany("users",state.users.filter(x=>x.demo===true)); alert("Dados de teste excluídos."); }catch(e){ alert("Erro ao excluir teste: "+(e.message||e)); } }
+$("btnDeleteTest").onclick=deleteTest;
+
+async function createUserByManager(){ try{ if(!isGlobal()) return createUserMsg("Somente gestor global cria usuário."); const name=$("newUserName").value.trim(),email=$("newUserEmail").value.trim(),pass=$("newUserPass").value,role=$("newUserRole").value; const setorId=$("newUserSetor").value,areaId=$("newUserArea").value,dailyHours=Number($("newUserDailyHours").value||7.5); if(!name||!email||pass.length<6) return createUserMsg("Preencha nome, email e senha (mínimo 6)."); const currentEmail=state.user.email; const currentPass=prompt("Digite novamente sua senha de gestor para confirmar a criação do usuário:"); if(!currentPass) return createUserMsg("Criação cancelada."); const secondaryAppName="secondaryApp"; let secondaryApp; try{secondaryApp=firebase.app(secondaryAppName);}catch{secondaryApp=firebase.initializeApp(firebaseConfig,secondaryAppName);} const secondaryAuth=secondaryApp.auth(); const cred=await secondaryAuth.createUserWithEmailAndPassword(email,pass); await db.collection("users").doc(cred.user.uid).set({uid:cred.user.uid,email,name,role,setorPrincipalId:setorId||"",areaPrincipalId:areaId||"",areasResponsaveis:[],dailyHours,active:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()}); await secondaryAuth.signOut(); await auth.signInWithEmailAndPassword(currentEmail,currentPass); $("newUserName").value=""; $("newUserEmail").value=""; $("newUserPass").value=""; $("newUserDailyHours").value="7.5"; createUserMsg("Usuário criado com sucesso.",true);}catch(e){createUserMsg("Erro ao criar usuário: "+(e.message||e));}}
+$("btnCreateUserByManager").onclick=createUserByManager;
+
+function priorityScore(t){ return (t.criticality==="alta"?30:t.criticality==="media"?20:10)+(t.status==="nao_concluida"?40:0)+(Number(t.team||1)>1?4:0); }
+function computeCandidateScore(agendaEntry, maintainer, task, effortAvgTarget){
+  const hoursWeight=Number(state.dayConfig.hoursWeight||2), effortWeight=Number(state.dayConfig.effortWeight||3), heavyPenalty=Number(state.dayConfig.heavyPenalty||2.5);
+  const dailyHours=Number(maintainer.dailyHours||7.5), hoursGap=Math.max(0,dailyHours-agendaEntry.hours), effortGap=Math.max(0,effortAvgTarget-agendaEntry.effort), currentHeavyCount=Number(agendaEntry.heavyCount||0), taskIsHeavy=Number(task.effort||0)>=3?1:0;
+  let slotPenalty=0;
+  if(task.window==="manha" && agendaEntry.morningHours+Number(task.hours||0)>Number(state.dayConfig.morning||4)) slotPenalty+=8;
+  if(task.window==="tarde" && agendaEntry.afternoonHours+Number(task.hours||0)>Number(state.dayConfig.afternoon||3.5)) slotPenalty+=8;
+  if(task.window==="dia_todo" && agendaEntry.hours+Number(task.hours||0)>dailyHours) slotPenalty+=8;
+  const overEffortPenalty=Math.max(0,(agendaEntry.effort+Number(task.effort||0))-Number(state.dayConfig.effortLimit||6))*6;
+  const overHoursPenalty=Math.max(0,(agendaEntry.hours+Number(task.hours||0))-dailyHours)*10;
+  return (hoursGap*hoursWeight)+(effortGap*effortWeight)-(agendaEntry.effort*1.5)-(currentHeavyCount*heavyPenalty*taskIsHeavy)-slotPenalty-overEffortPenalty-overHoursPenalty;
+}
+
+async function generateDay(){
+  try{
+    const setorId=state.ui.planSetorId||$("planSetorSelect").value;
+    const areaId=state.ui.planAreaId||$("planAreaSelect").value;
+    if(!setorId||!areaId) return alert("Selecione setor e área.");
+    if(!anyGestor()) return alert("Somente gestor.");
+
+    const tasks=state.tasks.filter(t=>t.setorId===setorId && t.areaId===areaId && t.status!=="concluida").sort((a,b)=>{const pa=priorityScore(a),pb=priorityScore(b); if(pb!==pa) return pb-pa; return Number(b.effort||0)-Number(a.effort||0);});
+    const maintainers=state.users.filter(u=>u.role==="manutentor"&&u.areaPrincipalId===areaId);
+    if(!maintainers.length) return alert("Não há manutentores nessa área.");
+
+    const totalEffort=tasks.reduce((s,t)=>s+Number(t.effort||0),0);
+    const effortAvgTarget=maintainers.length? totalEffort/maintainers.length : 0;
+
+    const agenda={};
+    maintainers.forEach(m=>{agenda[m.uid]={name:m.name,dailyHours:Number(m.dailyHours||7.5),hours:0,effort:0,items:[],heavyCount:0,morningHours:0,afternoonHours:0};});
+    const batch=db.batch();
+
+    for(const task of tasks){
+      const needed=Math.max(1,Number(task.team||1));
+      const ranked=maintainers.map(m=>({m,score:computeCandidateScore(agenda[m.uid],m,task,effortAvgTarget)})).sort((a,b)=>b.score-a.score);
+      const chosen=[];
+      for(const candidate of ranked){
+        if(chosen.length>=needed) break;
+        const a=agenda[candidate.m.uid], dailyHours=Number(candidate.m.dailyHours||7.5), nextHours=a.hours+Number(task.hours||0), nextEffort=a.effort+Number(task.effort||0);
+        const okHours=nextHours<=dailyHours, okEffort=nextEffort<=Number(state.dayConfig.effortLimit||6);
+        let okWindow=true;
+        if(task.window==="manha") okWindow=(a.morningHours+Number(task.hours||0))<=Number(state.dayConfig.morning||4);
+        if(task.window==="tarde") okWindow=(a.afternoonHours+Number(task.hours||0))<=Number(state.dayConfig.afternoon||3.5);
+        if(okHours&&okEffort&&okWindow) chosen.push(candidate.m);
+      }
+      if(chosen.length<needed) continue;
+      chosen.forEach(c=>{ const a=agenda[c.uid]; a.hours+=Number(task.hours||0); a.effort+=Number(task.effort||0); a.items.push(task); if(Number(task.effort||0)>=3) a.heavyCount+=1; if(task.window==="manha") a.morningHours+=Number(task.hours||0); else if(task.window==="tarde") a.afternoonHours+=Number(task.hours||0); else {const half=Number(task.hours||0)/2; a.morningHours+=half; a.afternoonHours+=half;} });
+      batch.update(db.collection("tasks").doc(task.id),{assignedTechIds:chosen.map(c=>c.uid),assignedTechNames:chosen.map(c=>c.name),plannedSlot:task.window||"",updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+    }
+    await batch.commit();
+    state.agenda=agenda;
+    renderRoutine();
+    alert("Dia inteligente gerado para a área.");
+  }catch(e){ alert("Erro ao gerar dia: "+(e.message||e)); }
+}
+$("btnGenerateDay").onclick=generateDay;
+
+let subscribed=false;
+function subscribeCollections(){
+  if(subscribed) return; subscribed=true;
+  db.collection("setores").orderBy("nome").onSnapshot(snap=>{ state.setores=dedupeByKey(snap.docs.map(d=>({id:d.id,...d.data()})),x=>keySetor(x.nome)); refreshSelectors(); renderSetores(); renderTop(); });
+  db.collection("areas").orderBy("nome").onSnapshot(snap=>{ state.areas=dedupeByKey(snap.docs.map(d=>({id:d.id,...d.data()})),x=>keyArea(x.setorId,x.nome)); refreshSelectors(); renderAreas(); renderUsers(); });
+  db.collection("maquinas").orderBy("nome").onSnapshot(snap=>{ state.maquinas=dedupeByKey(snap.docs.map(d=>({id:d.id,...d.data()})),x=>keyMachine(x.areaId,x.nome)); refreshSelectors(); renderMachines(); });
+  db.collection("tasks").orderBy("title").onSnapshot(snap=>{ state.tasks=snap.docs.map(d=>({id:d.id,...d.data()})); renderTasks(); });
+  db.collection("users").onSnapshot(snap=>{ state.users=snap.docs.map(d=>({id:d.id,...d.data()})); renderUsers(); });
+  db.collection("config").doc("day").onSnapshot(doc=>{ if(doc.exists){ state.dayConfig=doc.data(); $("cfgMorning").value=state.dayConfig.morning||4; $("cfgAfternoon").value=state.dayConfig.afternoon||3.5; $("cfgEffortLimit").value=state.dayConfig.effortLimit||6; $("cfgEffortWeight").value=state.dayConfig.effortWeight||3; $("cfgHoursWeight").value=state.dayConfig.hoursWeight||2; $("cfgHeavyPenalty").value=state.dayConfig.heavyPenalty||2.5; } });
+}
+
+auth.onAuthStateChanged(async user=>{
+  if(!user){ state.user=null; state.profile=null; $("authCard").classList.remove("hidden"); $("app").classList.add("hidden"); $("topbar").classList.add("hidden"); return; }
+  state.user=user; await ensureUserDoc(user);
+  db.collection("users").doc(user.uid).onSnapshot(doc=>{ if(!doc.exists) return; state.profile={id:doc.id,...doc.data()}; $("authCard").classList.add("hidden"); $("app").classList.remove("hidden"); $("topbar").classList.remove("hidden"); renderTop(); });
+  subscribeCollections();
+});
+</script>
+</body>
+</html>
